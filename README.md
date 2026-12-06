@@ -702,6 +702,8 @@ Example:
 Response headers can be decorated with the following example.
 Specify the `type` property when decorating response headers to prevent schema modification by Fastify.
 
+Unlike request `headers` (which use a JSON Schema `{ type: 'object', properties: { ... } }` shape), response `headers` map each header name directly to its JSON Schema (with an optional `description`). `@fastify/swagger` automatically converts each entry into an OpenAPI 3 Header Object (`{ description, schema }`) or Swagger 2.0 header definition:
+
 ```js
 {
   response: {
@@ -709,7 +711,8 @@ Specify the `type` property when decorating response headers to prevent schema m
       type: 'object',
       headers: {
         'X-Foo': {
-          type: 'string'
+          type: 'string',
+          description: 'Custom header'
         }
       }
     }
