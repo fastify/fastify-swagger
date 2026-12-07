@@ -18,7 +18,9 @@ const cases = [
   ['/example/at/(^([0-9]{2})h$)-(^([0-9]{2})m$)', '/example/at/{regexp1}-{regexp2}'],
   ['/name::verb', '/name:verb'],
   ['/api/v1/postalcode-jp/:code(^[0-9]{7}$)', '/api/v1/postalcode-jp/{code}'],
-  ['/api/v1/postalcode-jp/(^[0-9]{7}$)', '/api/v1/postalcode-jp/{regexp1}']
+  ['/api/v1/postalcode-jp/(^[0-9]{7}$)', '/api/v1/postalcode-jp/{regexp1}'],
+  ['/example/:userId?', '/example/{userId}'],
+  ['/example/:userId/:secretToken?', '/example/{userId}/{secretToken}']
 ]
 
 describe('formatParamUrl', () => {
