@@ -68,6 +68,33 @@ test('openapi should return a valid swagger yaml', async (t) => {
   t.assert.ok(true, 'valid swagger yaml')
 })
 
+test('openapi - optional path param is not part of the path', async (t) => {
+  t.plan(3)
+  const fastify = Fastify()
+
+  await fastify.register(fastifySwagger, openapiOption)
+
+  fastify.get('/user/:id?', {
+    schema: {
+      params: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' }
+        }
+      }
+    }
+  }, () => {})
+
+  await fastify.ready()
+
+  const swaggerObject = fastify.swagger()
+
+  await Swagger.validate(swaggerObject)
+  t.assert.ok(true, 'valid swagger object')
+  t.assert.deepStrictEqual(Object.keys(swaggerObject.paths), ['/user/{id}'])
+  t.assert.strictEqual(swaggerObject.paths['/user/{id}'].get.parameters[0].name, 'id')
+})
+
 test('route options - deprecated', async (t) => {
   t.plan(2)
   const fastify = Fastify()

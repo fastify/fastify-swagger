@@ -18,7 +18,9 @@ const cases = [
   ['/example/at/(^([0-9]{2})h$)-(^([0-9]{2})m$)', '/example/at/{regexp1}-{regexp2}'],
   ['/name::verb', '/name:verb'],
   ['/api/v1/postalcode-jp/:code(^[0-9]{7}$)', '/api/v1/postalcode-jp/{code}'],
-  ['/api/v1/postalcode-jp/(^[0-9]{7}$)', '/api/v1/postalcode-jp/{regexp1}']
+  ['/api/v1/postalcode-jp/(^[0-9]{7}$)', '/api/v1/postalcode-jp/{regexp1}'],
+  ['/example/:userId?', '/example/{userId}'],
+  ['/example/:userId/:secretToken?', '/example/{userId}/{secretToken}']
 ]
 
 describe('formatParamUrl', () => {
@@ -166,6 +168,7 @@ describe('definitions', () => {
   const {
     prepareSharedSchemas,
     hoistDefinitions,
+    referenceInlineDefinitions,
     rewriteAnchorRefs,
     rewriteHoistedRefs
   } = require('../lib/util/definitions')
@@ -309,5 +312,36 @@ describe('definitions', () => {
       404: { oneOf: [{ $ref: 'common#/definitions/foo' }, { $ref: 'common#unknown' }, { $ref: 42 }, null] }
     })
     t.assert.strictEqual(rewriteAnchorRefs(true, anchors), true)
+  })
+
+  test('referenceInlineDefinitions only replaces the known schema resources', (t) => {
+    const node = { $id: 'Node', type: 'object' }
+    const shared = { $id: 'Shared', type: 'object' }
+    const ref = { definitions: () => ({ definitions: { 'def-0': shared, 'def-1': node } }) }
+    const schema = {
+      $id: 'Root',
+      definitions: { 'def-0': shared },
+      properties: {
+        node: { $id: 'Node', type: 'object', properties: { child: { $id: 'Node', type: 'object' } } },
+        shared: { $id: 'Shared', type: 'object' },
+        anchor: { $id: '#anchor', type: 'object' },
+        unknown: { $id: 'Unknown', type: 'object' },
+        plain: { type: 'object' }
+      }
+    }
+
+    const found = referenceInlineDefinitions(schema, ref, new Set(['def-0']))
+    t.assert.deepStrictEqual(found, { 'def-1': node })
+    t.assert.deepStrictEqual(schema, {
+      $id: 'Root',
+      definitions: { 'def-0': shared },
+      properties: {
+        node: { $ref: '#/definitions/def-1' },
+        shared: { $id: 'Shared', type: 'object' },
+        anchor: { $id: '#anchor', type: 'object' },
+        unknown: { $id: 'Unknown', type: 'object' },
+        plain: { type: 'object' }
+      }
+    })
   })
 })

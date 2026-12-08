@@ -801,3 +801,172 @@ for (const [name, option, getSchemas, prefix] of definitionsCases) {
     t.assert.match(JSON.stringify(document.paths['/'].post), new RegExp(`"\\$ref":"${prefix}def-0/properties/shipping"`))
   })
 }
+
+// https://github.com/fastify/fastify-swagger/issues/865
+test('openapi: support recursive schemas with an `$id` nested in a route schema', async (t) => {
+  const fastify = Fastify()
+  await fastify.register(fastifySwagger, { openapi: {} })
+
+  // what TypeBox `Type.Recursive(..., { $id: 'Node' })` produces
+  const node = {
+    $id: 'Node',
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      children: { type: 'array', items: { $ref: 'Node' } }
+    }
+  }
+  const body = { type: 'object', properties: { treeNodes: { type: 'array', items: node } } }
+  fastify.post('/', { schema: { body } }, () => {})
+  fastify.put('/', { schema: { body } }, () => {})
+
+  await fastify.ready()
+
+  const document = fastify.swagger()
+  await Swagger.validate(JSON.parse(JSON.stringify(document)))
+
+  const schemas = document.components.schemas
+  t.assert.deepStrictEqual(Object.keys(schemas), ['def-0'])
+  t.assert.deepStrictEqual(schemas['def-0'].properties.children.items, { $ref: '#/components/schemas/def-0' })
+  t.assert.deepStrictEqual(document.paths['/'].post.requestBody.content['application/json'].schema.properties.treeNodes.items, { $ref: '#/components/schemas/def-0' })
+  t.assert.deepStrictEqual(document.paths['/'].put, document.paths['/'].post)
+})
+
+test('openapi: support schemas with an `$id` nested in another one', async (t) => {
+  const fastify = Fastify()
+  await fastify.register(fastifySwagger, { openapi: {} })
+
+  fastify.addSchema({ $id: 'Shared', type: 'object', properties: { name: { type: 'string' } } })
+  const leaf = { $id: 'Leaf', type: 'object', properties: { shared: { $ref: 'Shared#' } } }
+  const tree = { $id: 'Tree', type: 'object', properties: { leaf, leaves: { type: 'array', items: { $ref: 'Leaf' } } } }
+  fastify.post('/', { schema: { body: { type: 'object', properties: { tree } } } }, () => {})
+
+  await fastify.ready()
+
+  const document = fastify.swagger()
+  await Swagger.validate(JSON.parse(JSON.stringify(document)))
+
+  const schemas = document.components.schemas
+  t.assert.deepStrictEqual(Object.keys(schemas).sort(), ['def-0', 'def-1', 'def-2'])
+  t.assert.deepStrictEqual(document.paths['/'].post.requestBody.content['application/json'].schema.properties.tree, { $ref: '#/components/schemas/def-1' })
+  t.assert.deepStrictEqual(schemas['def-1'].properties, { leaf: { $ref: '#/components/schemas/def-2' }, leaves: { type: 'array', items: { $ref: '#/components/schemas/def-2' } } })
+  t.assert.deepStrictEqual(schemas['def-2'].properties, { shared: { $ref: '#/components/schemas/def-0' } })
+})
+
+test('openapi: resolve the $ref nested in a shared schema used by the parameters', async (t) => {
+  const fastify = Fastify()
+
+  await fastify.register(fastifySwagger, openapiOption)
+  fastify.register(async (instance) => {
+    instance.addSchema({ $id: 'Status', type: 'string', enum: ['open', 'closed'] })
+    instance.addSchema({ $id: 'Query', type: 'object', properties: { status: { $ref: 'Status#' } } })
+    instance.addSchema({ $id: 'AliasQuery', $ref: 'Query#' })
+    instance.get('/', { schema: { querystring: { $ref: 'Query#' } } }, () => {})
+    instance.get('/alias', { schema: { querystring: { $ref: 'AliasQuery#' } } }, () => {})
+    instance.addSchema({ $id: 'Common', type: 'object', definitions: { id: { type: 'integer' } } })
+    instance.addSchema({ $id: 'Params', type: 'object', definitions: { name: { type: 'string' } }, properties: { id: { $ref: 'Common#/definitions/id' }, name: { $ref: '#/definitions/name' } } })
+    instance.get('/:id/:name', { schema: { params: { $ref: 'Params#' } } }, () => {})
+  })
+
+  await fastify.ready()
+
+  const openapiObject = fastify.swagger()
+  const expected = [{ in: 'query', name: 'status', required: false, schema: { $ref: '#/components/schemas/Status' } }]
+  t.assert.deepStrictEqual(openapiObject.paths['/'].get.parameters, expected)
+  t.assert.deepStrictEqual(openapiObject.paths['/alias'].get.parameters, expected)
+  t.assert.deepStrictEqual(openapiObject.paths['/{id}/{name}'].get.parameters, [
+    { in: 'path', name: 'id', required: true, schema: { $ref: '#/components/schemas/Common-id' } },
+    { in: 'path', name: 'name', required: true, schema: { $ref: '#/components/schemas/Params-name' } }
+  ])
+
+  await Swagger.validate(openapiObject)
+})
+
+test('openapi: throw on a circular $ref between shared schemas used by the parameters', async (t) => {
+  const fastify = Fastify()
+
+  await fastify.register(fastifySwagger, openapiOption)
+  fastify.register(async (instance) => {
+    instance.addSchema({ $id: 'First', $ref: 'Second#' })
+    instance.addSchema({ $id: 'Second', $ref: 'First#' })
+    instance.get('/', { schema: { querystring: { $ref: 'First#' } } }, () => {})
+  })
+
+  await fastify.ready()
+
+  t.assert.throws(() => fastify.swagger(), { message: 'Circular $ref in query schema: #/definitions/First' })
+})
+
+test('openapi: throw on a circular $ref going through the allOf of the parameters', async (t) => {
+  const fastify = Fastify()
+
+  await fastify.register(fastifySwagger, openapiOption)
+  fastify.register(async (instance) => {
+    instance.addSchema({ $id: 'First', type: 'object', allOf: [{ $ref: 'Second#' }] })
+    instance.addSchema({ $id: 'Second', type: 'object', allOf: [{ $ref: 'First#' }] })
+    instance.get('/', { schema: { querystring: { $ref: 'First#' } } }, () => {})
+  })
+
+  await fastify.ready()
+
+  t.assert.throws(() => fastify.swagger(), { message: 'Circular $ref in query schema: #/definitions/First' })
+})
+
+test('openapi: resolve an allOf referencing a shared schema with an absolute $id in the parameters', async (t) => {
+  const fastify = Fastify()
+
+  await fastify.register(fastifySwagger, { openapi: {} })
+  fastify.register(async (instance) => {
+    instance.addSchema({ $id: 'https://example.com/schemas/page-query.schema.json', type: 'object', properties: { skip: { type: 'integer' } } })
+    instance.addSchema({
+      $id: 'search-query',
+      type: 'object',
+      allOf: [
+        { $ref: 'https://example.com/schemas/page-query.schema.json#' },
+        { type: 'object', properties: { q: { type: 'string' } } }
+      ]
+    })
+    instance.get('/search', { schema: { querystring: { $ref: 'search-query#' } } }, () => {})
+  })
+
+  await fastify.ready()
+
+  const openapiObject = fastify.swagger()
+  t.assert.deepStrictEqual(openapiObject.paths['/search'].get.parameters, [
+    { in: 'query', name: 'skip', required: false, schema: { type: 'integer' } },
+    { in: 'query', name: 'q', required: false, schema: { type: 'string' } }
+  ])
+
+  await Swagger.validate(openapiObject)
+})
+
+test('openapi: resolve the shared schemas reached through the allOf of the parameters', async (t) => {
+  const fastify = Fastify()
+
+  await fastify.register(fastifySwagger, openapiOption)
+  fastify.register(async (instance) => {
+    instance.addSchema({ $id: 'Sort', type: 'string', enum: ['asc', 'desc'] })
+    instance.addSchema({ $id: 'Page', type: 'object', properties: { sort: { $ref: 'Sort#' } } })
+    instance.addSchema({ $id: 'Search', type: 'object', allOf: [{ $ref: 'Page#' }, { type: 'object', properties: { q: { type: 'string' } } }] })
+    instance.get('/deep', { schema: { querystring: { $ref: 'Search#' } } }, () => {})
+    instance.addSchema({ $id: 'Base', type: 'object', properties: { skip: { type: 'integer' } } })
+    instance.addSchema({ $id: 'Alias', $ref: 'Base#' })
+    instance.addSchema({ $id: 'Wrap', type: 'object', allOf: [{ $ref: 'Alias#' }] })
+    instance.get('/wrap', { schema: { querystring: { $ref: 'Wrap#' } } }, () => {})
+    // the same shared schema can be referenced more than once
+    instance.get('/twice', { schema: { querystring: { type: 'object', anyOf: [{ $ref: 'Base#' }, { $ref: 'Alias#' }] } } }, () => {})
+  })
+
+  await fastify.ready()
+
+  const openapiObject = fastify.swagger()
+  t.assert.deepStrictEqual(openapiObject.paths['/deep'].get.parameters, [
+    { in: 'query', name: 'sort', required: false, schema: { $ref: '#/components/schemas/Sort' } },
+    { in: 'query', name: 'q', required: false, schema: { type: 'string' } }
+  ])
+  const skip = [{ in: 'query', name: 'skip', required: false, schema: { type: 'integer' } }]
+  t.assert.deepStrictEqual(openapiObject.paths['/wrap'].get.parameters, skip)
+  t.assert.deepStrictEqual(openapiObject.paths['/twice'].get.parameters, skip)
+
+  await Swagger.validate(openapiObject)
+})
