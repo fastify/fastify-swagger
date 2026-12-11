@@ -2469,3 +2469,58 @@ test('openapi 3.1: `examples` array is kept in nested schemas', async (t) => {
     properties: { x: { type: 'integer', examples: [1, 2] } }
   })
 })
+
+
+
+test('openapi 3.1: nullable is converted in request body and response schemas', async (t) => {
+  const fastify = Fastify()
+
+  await fastify.register(fastifySwagger, {
+    openapi: { openapi: '3.1.0' }
+  })
+
+  fastify.post('/', {
+    schema: {
+      body: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            nullable: true
+          }
+        }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            description: {
+              type: 'string',
+              nullable: true
+            }
+          }
+        }
+      }
+    }
+  }, () => ({}))
+
+  await fastify.ready()
+
+  const openapiObject = fastify.swagger()
+
+  await Swagger.validate(structuredClone(openapiObject))
+
+  const requestSchema =
+    openapiObject.paths['/'].post.requestBody.content['application/json'].schema
+
+  const responseSchema =
+    openapiObject.paths['/'].post.responses['200'].content['application/json'].schema
+
+  t.assert.deepStrictEqual(requestSchema.properties.name, {
+    type: ['string', 'null']
+  })
+
+  t.assert.deepStrictEqual(responseSchema.properties.description, {
+    type: ['string', 'null']
+  })
+})
