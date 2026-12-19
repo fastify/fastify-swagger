@@ -366,6 +366,7 @@ An example of using `@fastify/swagger` with `static` mode enabled can be found [
  | exposeHeadRoutes   | false     | Include HEAD routes in the definitions                                                                                        |
  | decorator          | 'swagger' | Overrides the Fastify decorator. [documentation](#register.options.decorator).                                                |
  | convertConstToEnum | true      | Converts const properties to single-value enums. Support for const was only added in OpenAPI Schema 3.1.0.                    |
+ | keepRefSiblings    | false     | Keeps the keywords beside a `$ref` as written in OpenAPI 3.1+, instead of an `allOf`. [documentation](#register.options.keepRefSiblings). |
 
 <a name="register.options.transform"></a>
 #### Transform
@@ -499,6 +500,37 @@ fastify.addSchema({
 
 A reference to an anchor (a fragment-only `$id` like `#address`) must be written as the `$id` of the shared schema
 followed by the anchor, or as `#address` from inside the shared schema itself.
+
+<a name="register.options.keepRefSiblings"></a>
+#### Keywords beside a `$ref`
+
+JSON Schema applies the keywords beside a `$ref`, but Swagger 2.0 and OpenAPI 3.0 ignore them, and so does swagger-ui with any version.
+A `$ref` with other keywords beside it is therefore generated as the same schema with the `$ref` in an `allOf`:
+
+```js
+// in the route schema
+{ $ref: 'Image#', description: "The offer's main image." }
+
+// in the document
+{ description: "The offer's main image.", allOf: [{ $ref: '#/components/schemas/Image' }] }
+```
+
+A Schema Object is JSON Schema 2020-12 since OpenAPI 3.1, where the keywords beside a `$ref` are valid.
+Some code generators make a wrapper type of an `allOf` with a single `$ref`, so for OpenAPI 3.1 and later the `keepRefSiblings` option
+keeps the keywords beside the `$ref` as written:
+
+```js
+await fastify.register(require('@fastify/swagger'), {
+  openapi: { openapi: '3.1.0' },
+  keepRefSiblings: true
+})
+
+// in the document
+{ $ref: '#/components/schemas/Image', description: "The offer's main image." }
+```
+
+Note that swagger-ui ignores the keywords beside a `$ref`, so they are not rendered by it.
+The option has no effect with OpenAPI 3.0 and Swagger 2.0, which ignore the keywords beside a `$ref`: the `allOf` is always generated there.
 
 <a name="register.options.decorator"></a>
 #### Decorator
