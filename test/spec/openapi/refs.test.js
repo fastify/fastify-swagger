@@ -695,6 +695,92 @@ for (const openapi of ['3.0.3', '3.1.0']) {
   })
 }
 
+// the keywords beside a $ref are valid in OpenAPI 3.1+ only (JSON Schema 2020-12)
+for (const [openapi, keepRefSiblings] of [['3.1.0', true], ['3.2.0', true], ['3.1.0', false], ['3.0.3', true], ['3.0.3', false]]) {
+  const kept = keepRefSiblings && !openapi.startsWith('3.0')
+
+  test(`${openapi}: keepRefSiblings ${keepRefSiblings} ${kept ? 'keeps' : 'moves to an allOf'} the keywords beside a $ref`, async (t) => {
+    const fastify = Fastify()
+    await fastify.register(fastifySwagger, { openapi: { openapi }, keepRefSiblings })
+
+    fastify.addSchema({ $id: 'parent', type: 'object', properties: { parent: { type: 'string' } }, required: ['parent'] })
+    fastify.addSchema({
+      $id: 'child',
+      $ref: 'parent',
+      type: 'object',
+      properties: { child: { type: 'string' } },
+      required: ['child'],
+      description: 'A child'
+    })
+    fastify.post('/', {
+      schema: {
+        body: { type: 'object', properties: { child: { $ref: 'child', description: 'The child' } } },
+        response: { 200: { $ref: 'child', description: 'The child' } }
+      }
+    }, () => {})
+
+    await fastify.ready()
+
+    const openapiObject = fastify.swagger()
+    if (!openapi.startsWith('3.2')) await Swagger.validate(JSON.parse(JSON.stringify(openapiObject)))
+
+    const child = { $ref: '#/components/schemas/def-1' }
+    const parent = { $ref: '#/components/schemas/def-0' }
+    const { requestBody, responses } = openapiObject.paths['/'].post
+    t.assert.deepStrictEqual(openapiObject.components.schemas['def-1'], kept
+      ? { ...parent, type: 'object', properties: { child: { type: 'string' } }, required: ['child'], description: 'A child', title: 'child' }
+      : { type: 'object', properties: { child: { type: 'string' } }, required: ['child'], description: 'A child', title: 'child', allOf: [parent] })
+    t.assert.deepStrictEqual(
+      requestBody.content['application/json'].schema.properties.child,
+      kept ? { ...child, description: 'The child' } : { description: 'The child', allOf: [child] }
+    )
+    t.assert.deepStrictEqual(
+      responses[200].content['application/json'].schema,
+      kept ? { ...child, description: 'The child' } : { description: 'The child', allOf: [child] }
+    )
+  })
+}
+
+test('keepRefSiblings is off by default', async (t) => {
+  const fastify = Fastify()
+  await fastify.register(fastifySwagger, { openapi: { openapi: '3.1.0' } })
+
+  fastify.addSchema({ $id: 'image', type: 'object' })
+  fastify.post('/', {
+    schema: { body: { type: 'object', properties: { image: { $ref: 'image', description: 'The image' } } } }
+  }, () => {})
+
+  await fastify.ready()
+
+  t.assert.deepStrictEqual(
+    fastify.swagger().paths['/'].post.requestBody.content['application/json'].schema.properties.image,
+    { description: 'The image', allOf: [{ $ref: '#/components/schemas/def-0' }] }
+  )
+})
+
+test('3.1.0: keepRefSiblings keeps the $ref alone as a parameter schema, and drops the $defs beside it', async (t) => {
+  const fastify = Fastify()
+  await fastify.register(fastifySwagger, { openapi: { openapi: '3.1.0' }, keepRefSiblings: true })
+
+  fastify.addSchema({ $id: 'id', type: 'string', format: 'uuid' })
+  fastify.get('/:id', {
+    schema: {
+      params: { type: 'object', properties: { id: { $ref: 'id', description: 'The id' } } },
+      response: { 200: { $ref: 'id', $defs: { unused: { type: 'string' } } } }
+    }
+  }, () => {})
+
+  await fastify.ready()
+
+  const openapiObject = fastify.swagger()
+  await Swagger.validate(JSON.parse(JSON.stringify(openapiObject)))
+
+  const { parameters, responses } = openapiObject.paths['/{id}'].get
+  t.assert.deepStrictEqual(parameters[0].schema, { $ref: '#/components/schemas/def-0' })
+  t.assert.strictEqual(parameters[0].description, 'The id')
+  t.assert.deepStrictEqual(responses[200].content['application/json'].schema, { $ref: '#/components/schemas/def-0' })
+})
+
 // https://github.com/fastify/fastify-swagger/issues/639
 const definitionsCases = [
   ['openapi', { openapi: {} }, (document) => document.components.schemas, '#/components/schemas/']

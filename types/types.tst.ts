@@ -32,6 +32,7 @@ app.register(fastifySwagger, {
   }
 })
 app.register(fastifySwagger, { convertConstToEnum: false })
+app.register(fastifySwagger, { keepRefSiblings: true })
 
 const fastifySwaggerOptions: SwaggerOptions = {
   mode: 'static',
