@@ -1086,14 +1086,16 @@ test('support query serialization params', async t => {
   }
 
   const fastify = Fastify({
-    ajv: {
-      plugins: [
-        function (ajv) {
-          ajv.addKeyword({ keyword: 'style' })
-          ajv.addKeyword({ keyword: 'explode' })
-          ajv.addKeyword({ keyword: 'allowReserved' })
-        }
-      ]
+    schemaController: {
+      validatorOptions: {
+        plugins: [
+          function (ajv) {
+            ajv.addKeyword({ keyword: 'style' })
+            ajv.addKeyword({ keyword: 'explode' })
+            ajv.addKeyword({ keyword: 'allowReserved' })
+          }
+        ]
+      }
     }
   })
   await fastify.register(fastifySwagger, {
@@ -1126,13 +1128,15 @@ test('support path serialization params', async t => {
   }
 
   const fastify = Fastify({
-    ajv: {
-      plugins: [
-        function (ajv) {
-          ajv.addKeyword({ keyword: 'style' })
-          ajv.addKeyword({ keyword: 'explode' })
-        }
-      ]
+    schemaController: {
+      validatorOptions: {
+        plugins: [
+          function (ajv) {
+            ajv.addKeyword({ keyword: 'style' })
+            ajv.addKeyword({ keyword: 'explode' })
+          }
+        ]
+      }
     }
   })
   await fastify.register(fastifySwagger, {
@@ -2285,7 +2289,7 @@ test('openapi 3.0: `type: null` conversion does not lose sibling keywords', asyn
 
   for (const { name, input, expected } of cases) {
     // `x-` extensions are unknown keywords for Ajv in strict mode
-    const fastify = Fastify({ ajv: { customOptions: { strictSchema: false } } })
+    const fastify = Fastify({ schemaController: { validatorOptions: { customOptions: { strictSchema: false } } } })
     await fastify.register(fastifySwagger, { openapi: { openapi: '3.0.3' } })
 
     fastify.post('/', {
