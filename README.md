@@ -26,7 +26,8 @@ npm i @fastify/swagger
 
 | Plugin version | Fastify version |
 | -------------- | --------------- |
-| `>=9.x`        | `^5.x`          |
+| `>=10.x`       | `^6.x`          |
+| `^9.x`         | `^5.x`          |
 | `>=7.x <9.x`   | `^4.x`          |
 | `^6.x`         | `^3.x`          |
 | `>=3.x <6.x`   | `^2.x`          |
@@ -813,9 +814,11 @@ Different serialization `style` and `explode` can also be applied to query and p
 ```js
 // Need to add a collectionFormat keyword to ajv in fastify instance
 const fastify = Fastify({
-  ajv: {
-    customOptions: {
-      keywords: ['collectionFormat']
+  schemaController: {
+    validatorOptions: {
+      customOptions: {
+        keywords: ['collectionFormat']
+      }
     }
   }
 })
@@ -1258,12 +1261,14 @@ Use the `x-examples` field to set names or add descriptions to schema examples i
 ```js
 // Need to add a new allowed keyword to ajv in fastify instance
 const fastify = Fastify({
-  ajv: {
-    plugins: [
-      function (ajv) {
-        ajv.addKeyword({ keyword: 'x-examples' })
-      }
-    ]
+  schemaController: {
+    validatorOptions: {
+      plugins: [
+        function (ajv) {
+          ajv.addKeyword({ keyword: 'x-examples' })
+        }
+      ]
+    }
   }
 })
 

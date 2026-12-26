@@ -2,9 +2,11 @@
 
 const fastify = require('fastify')({
   // Need to add a collectionFormat keyword to ajv in fastify instance
-  ajv: {
-    customOptions: {
-      keywords: ['collectionFormat']
+  schemaController: {
+    validatorOptions: {
+      customOptions: {
+        keywords: ['collectionFormat']
+      }
     }
   }
 })
