@@ -195,6 +195,18 @@ declare namespace fastifySwagger {
      * @default true
      */
     convertConstToEnum?: boolean;
+
+    /**
+     * Whether to keep the keywords beside a `$ref` as written, eg:
+     * `{ $ref, description }`, instead of moving the `$ref` into an `allOf`.
+     * A Schema Object is JSON Schema 2020-12 since OpenAPI 3.1, where the
+     * keywords beside a `$ref` are valid, but swagger-ui ignores them.
+     * This option only affects OpenAPI 3.1 and later documents: OpenAPI 3.0
+     * and Swagger 2.0 ignore the keywords beside a `$ref`, so the `allOf` is
+     * always generated there.
+     * @default false
+     */
+    keepRefSiblings?: boolean;
   }
 
   export interface StaticPathSpec {
