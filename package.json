@@ -71,7 +71,7 @@
     "joi-to-json": "^5.0.0",
     "neostandard": "^0.13.0",
     "qs": "^6.12.1",
-    "tstyche": "^7.0.0"
+    "tstyche": "^8.0.0"
   },
   "dependencies": {
     "fastify-plugin": "^6.0.0",
