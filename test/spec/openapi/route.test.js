@@ -476,14 +476,16 @@ test('cookie, query, path description', async (t) => {
 test('cookie and query with serialization type', async (t) => {
   t.plan(4)
   const fastify = Fastify({
-    ajv: {
-      plugins: [
-        function (ajv) {
-          ajv.addKeyword({
-            keyword: 'x-consume'
-          })
-        }
-      ]
+    schemaController: {
+      validatorOptions: {
+        plugins: [
+          function (ajv) {
+            ajv.addKeyword({
+              keyword: 'x-consume'
+            })
+          }
+        ]
+      }
     }
   })
 

@@ -322,12 +322,14 @@ test('custom verbs should not be interpreted as path params', async (t) => {
 test('swagger json output should not omit consume in querystring schema', async (t) => {
   t.plan(1)
   const fastify = Fastify({
-    ajv: {
-      plugins: [
-        function (ajv) {
-          ajv.addKeyword({ keyword: 'x-consume' })
-        }
-      ]
+    schemaController: {
+      validatorOptions: {
+        plugins: [
+          function (ajv) {
+            ajv.addKeyword({ keyword: 'x-consume' })
+          }
+        ]
+      }
     }
   })
 

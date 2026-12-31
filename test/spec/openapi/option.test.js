@@ -490,12 +490,14 @@ test('cache - yaml', async (t) => {
 test('move examples from "x-examples" to examples field', async (t) => {
   t.plan(3)
   const fastify = Fastify({
-    ajv: {
-      plugins: [
-        function (ajv) {
-          ajv.addKeyword({ keyword: 'x-examples' })
-        }
-      ]
+    schemaController: {
+      validatorOptions: {
+        plugins: [
+          function (ajv) {
+            ajv.addKeyword({ keyword: 'x-examples' })
+          }
+        ]
+      }
     }
   })
 
