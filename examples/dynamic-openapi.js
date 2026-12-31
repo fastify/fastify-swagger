@@ -71,7 +71,7 @@ fastify.register(async function (fastify) {
         }
       }
     }
-  }, (req, reply) => { reply.send({ hello: `Hello ${req.body.hello}` }) })
+  }, (req, reply) => { reply.code(201).send({ hello: `Hello ${req.body.hello}` }) })
 
   fastify.post('/some-route/:id', {
     schema: {
@@ -109,60 +109,61 @@ fastify.register(async function (fastify) {
         }
       }
     }
-  }, (req, reply) => { reply.send({ hello: `Hello ${req.body.hello}` }) })
-})
+  }, (req, reply) => { reply.code(201).send({ hello: `Hello ${req.body.hello}` }) })
 
-fastify.post('/subscribe', {
-  schema: {
-    description: 'subscribe for webhooks',
-    summary: 'webhook example',
-    security: [],
-    response: {
-      201: {
-        description: 'Succesful response'
-      }
-    },
-    body: {
-      type: 'object',
-      properties: {
-        callbackUrl: {
-          type: 'string',
-          examples: ['https://example.com']
+  fastify.post('/subscribe', {
+    schema: {
+      description: 'subscribe for webhooks',
+      tags: ['webhook'],
+      summary: 'webhook example',
+      security: [],
+      response: {
+        201: {
+          description: 'Succesful response'
         }
-      }
-    },
-    callbacks: {
-      myEvent: {
-        '{$request.body#/callbackUrl}': {
-          post: {
-            requestBody: {
-              content: {
-                'application/json': {
-                  schema: {
-                    type: 'object',
-                    properties: {
-                      message: {
-                        type: 'string',
-                        example: 'Some event happened'
-                      }
-                    },
-                    required: [
-                      'message'
-                    ]
+      },
+      body: {
+        type: 'object',
+        properties: {
+          callbackUrl: {
+            type: 'string',
+            examples: ['https://example.com']
+          }
+        }
+      },
+      callbacks: {
+        myEvent: {
+          '{$request.body#/callbackUrl}': {
+            post: {
+              requestBody: {
+                content: {
+                  'application/json': {
+                    schema: {
+                      type: 'object',
+                      properties: {
+                        message: {
+                          type: 'string',
+                          example: 'Some event happened'
+                        }
+                      },
+                      required: [
+                        'message'
+                      ]
+                    }
                   }
                 }
-              }
-            },
-            responses: {
-              200: {
-                description: 'Success'
+              },
+              responses: {
+                200: {
+                  description: 'Success'
+                }
               }
             }
           }
         }
       }
     }
-  }
+  }, (req, reply) => { reply.code(201).send() })
 })
 
 fastify.listen({ port: 3000 }, err => {

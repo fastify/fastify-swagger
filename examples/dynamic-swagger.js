@@ -76,7 +76,7 @@ fastify.register(async function (fastify) {
         }
       }
     }
-  }, (req, reply) => { reply.send({ hello: `Hello ${req.body.hello}` }) })
+  }, (req, reply) => { reply.code(201).send({ hello: `Hello ${req.body.hello}` }) })
 
   fastify.post('/some-route/:id', {
     schema: {
@@ -101,7 +101,7 @@ fastify.register(async function (fastify) {
         }
       }
     }
-  }, (req, reply) => { reply.send({ hello: `Hello ${req.body.hello}` }) })
+  }, (req, reply) => { reply.code(201).send({ hello: `Hello ${req.body.hello}` }) })
 })
 
 fastify.listen({ port: 3000 }, err => {
